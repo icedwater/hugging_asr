@@ -1,0 +1,16 @@
+[project]
+name = "hugging-asr"
+version = "0.1.0"
+description = "Working through the HF ASR tutorial"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "datasets>=4.8.5",
+    "evaluate>=0.4.6",
+    "jiwer>=4.0.0",
+    "librosa>=0.11.0",
+    "pylint>=4.0.5",
+    "soundfile>=0.13.1",
+    "torchcodec>=0.11.1",
+    "transformers>=5.7.0",
+]
