@@ -1,0 +1,5 @@
+# vim swapfile
+.*.sw?
+
+# python binaries
+*.py?
