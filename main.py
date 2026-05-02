@@ -3,8 +3,31 @@
 Fine-tuning the MInDS-14 dataset
 """
 
+import torch
+
 from datasets import load_dataset, Audio
 from transformers import AutoProcessor
+
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Union
+
+
+@dataclass
+class DataCollatorCTCWithPadding:
+    """
+    Adapting the DataCollatorWithPadding.
+    """
+    processor: AutoProcessor
+    padding: Union[bool, str] = "longest"
+
+    def __call__(self, features: list[dict[str, Union[list[int], torch.Tensor]]]):
+        input_features = [{"input_values": feature["input_values"][0]} for feature in features]
+        label_features = [{"input_ids": feature["labels"]} for feature in features]
+        batch = self.processor.pad(input_features, padding=self.padding, return_tensors="pt")
+        labels_batch = self.processor.pad(labels=label_features, padding=self.padding, return_tensors="pt")
+        labels = labels_batch["input_ids"].masked_fill(labels_batch.attention_mask.ne(1), -100)
+        batch["labels"] = labels
+        return batch
 
 proc = AutoProcessor.from_pretrained("facebook/wav2vec2-base")
 
@@ -56,6 +79,9 @@ def main():
     minds = minds.cast_column("audio", Audio(sampling_rate=16_000))
     minds = minds.map(uppercase)
     encoded_minds = minds.map(extract_inputs, remove_columns=minds.column_names["train"], num_proc=4)
+
+    # instantiate the data collator?
+    data_collator = DataCollatorCTCWithPadding(processor=proc, padding="longest")
 
 if __name__ == "__main__":
     main()
