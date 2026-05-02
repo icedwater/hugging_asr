@@ -4,6 +4,8 @@ Fine-tuning the MInDS-14 dataset
 """
 
 import torch
+import evaluate
+import numpy as np
 
 from datasets import load_dataset, Audio
 from transformers import AutoProcessor
@@ -70,6 +72,17 @@ def extract_inputs(batch):
     batch["input_length"] = len(batch["input_values"][0])
     return batch
 
+
+def compute_metrics(pred):
+    pred_logits = pred.predictions
+    pred_ids = np.argmax(pred_logits, axis=-1)
+    pred.label_ids[pred.label_ids == -100] = proc.tokenizer.pad_token_id
+    pred_str = proc.batch_decode(pred_ids)
+    label_str = proc.batch_decode(pred.label_ids, group_tokens=False)
+    wer_score = wer.compute(predictions=pred_str, references=label_str)
+    return {"wer": wer_score}
+
+
 def main():
     """
     load and process the data
@@ -82,6 +95,9 @@ def main():
 
     # instantiate the data collator?
     data_collator = DataCollatorCTCWithPadding(processor=proc, padding="longest")
+
+    # load WER evaluation
+    wer = evaluate.load("wer")
 
 if __name__ == "__main__":
     main()
