@@ -8,7 +8,7 @@ import evaluate
 import numpy as np
 
 from datasets import load_dataset, Audio
-from transformers import AutoProcessor
+from transformers import AutoProcessor, AutoModelForCTC, TrainingArguments, Trainer
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Union
@@ -32,6 +32,11 @@ class DataCollatorCTCWithPadding:
         return batch
 
 proc = AutoProcessor.from_pretrained("facebook/wav2vec2-base")
+model = AutoModelForCTC.from_pretrained(
+            "facebook/wav2vec2-base",
+            ctc_loss_reduction="mean",
+            pad_token_id=proc.tokenizer.pad_token_id,
+        )
 
 def prepare_dataset(path: str, name: str, subset: str, ratio: float):
     """
@@ -98,6 +103,41 @@ def main():
 
     # load WER evaluation
     wer = evaluate.load("wer")
+
+    # do the training
+    training_args = TrainingArguments(
+        output_dir="testing",
+        per_device_train_batch_size=8,
+        gradient_accumulation_steps=2,
+        learning_rate=1e-5,
+        warmup_steps=200,
+        max_steps=1500,
+        gradient_checkpointing=True,
+        fp16=True,
+        train_sampling_strategy="group_by_length",
+        eval_strategy="steps",
+        per_device_eval_batch_size=8,
+        save_steps=500,
+        eval_steps=500,
+        logging_steps=100,
+        load_best_model_at_end=True,
+        metric_for_best_model="wer",
+        greater_is_better=False,
+        push_to_hub=False,
+        report_to="trackio"
+    )
+
+    trainer = Trainer(
+        model=model,
+        args=training_args,
+        train_dataset=encoded_minds["train"],
+        eval_dataset=encoded_minds["test"],
+        processing_class=proc,
+        data_collator=data_collator,
+        compute_metrics=compute_metrics,
+    )
+
+    trainer.train()
 
 if __name__ == "__main__":
     main()
